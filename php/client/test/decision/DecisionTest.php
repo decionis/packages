@@ -73,6 +73,32 @@ final class DecisionTest extends TestCase
         Decision::fromResponse($mutate(self::recorded('Permitted')));
     }
 
+    public function testShadowDecisionIsNotEnforced(): void
+    {
+        $decision = Decision::fromResponse(self::recorded('Permitted'));
+        self::assertSame('SHADOW', $decision->mode);
+        self::assertFalse($decision->enforced());
+    }
+
+    public function testEnforcementRequestIsAnsweredInEnforcement(): void
+    {
+        $decision = Decision::fromResponse(['mode' => 'ENFORCEMENT'] + self::recorded('BelowCost'), null, 'ENFORCEMENT');
+        self::assertTrue($decision->enforced());
+        self::assertSame(Verdict::normalize(self::recorded('BelowCost')['outcome']), $decision->verdict);
+    }
+
+    public function testEnforcementRequestMayBeAnsweredInShadow(): void
+    {
+        // A free workspace past its enforced allowance may only observe: the gate then observes.
+        self::assertFalse(Decision::fromResponse(self::recorded('Permitted'), null, 'ENFORCEMENT')->enforced());
+    }
+
+    public function testUnknownResponseModeIsNoDecision(): void
+    {
+        $this->expectExceptionObject(new ContractException('EVALUATION_MODE_UNCONFIRMED'));
+        Decision::fromResponse(['mode' => 'PARALLEL'] + self::recorded('Permitted'), null, 'ENFORCEMENT');
+    }
+
     public function testPinnedPolicyMismatchIsNoDecision(): void
     {
         $this->expectExceptionObject(new ContractException('EVALUATION_POLICY_VERSION_MISMATCH'));

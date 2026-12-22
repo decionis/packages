@@ -88,6 +88,20 @@ final class RequestTest extends TestCase
         Action::refund(self::ACTOR, 'drupal', 'k5', '9', 10.0, 'eur');
     }
 
+    public function testAnEnforcingGateStatesEnforcement(): void
+    {
+        $body = (new Request(Action::refund(self::ACTOR, 'drupal', 'k6', '9', 10.0), 'drupal', 'api', null, [], 'ENFORCEMENT'))->toArray(self::ORG);
+        self::assertSame('ENFORCEMENT', $body['mode']);
+        // Apart from the stated mode, the body is the same CommerceEvaluationRequest.
+        self::assertNull(Contract::check(['mode' => 'SHADOW'] + $body, 'CommerceEvaluationRequest'));
+    }
+
+    public function testUnknownModesAreRefused(): void
+    {
+        $this->expectExceptionMessage('REQUEST_MODE_INVALID');
+        new Request(Action::refund(self::ACTOR, 'drupal', 'k7', '9', 10.0), 'drupal', 'api', null, [], 'PARALLEL');
+    }
+
     public function testIdempotencyKeysFollowTheContractPattern(): void
     {
         $this->expectExceptionMessage('ACTION_IDEMPOTENCY_KEY_INVALID');

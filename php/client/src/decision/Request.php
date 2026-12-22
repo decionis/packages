@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace Decionis\Client\Decision;
 
 /**
- * A CommerceEvaluationRequest for POST /v1/protocol/evaluate-decision. The public contract
- * evaluates in SHADOW; a gate in ENFORCE acts on the returned verdict itself.
+ * A CommerceEvaluationRequest for POST /v1/protocol/evaluate-decision. A request states the
+ * mode the gate runs in: SHADOW observes and is never metered as a governed action; ENFORCEMENT
+ * is a governed action the gate acts on. Decionis may answer an ENFORCEMENT request in SHADOW
+ * (a free workspace past its enforced allowance), and the gate then observes instead.
  */
 final class Request
 {
     public const CHANNELS = ['mcp', 'repricer', 'erp', 'workflow', 'api'];
+    public const MODES = ['SHADOW', 'ENFORCEMENT'];
 
     /** @param array<string, mixed> $extra additional context facts (abuse signals, coverage notes) */
     public function __construct(
@@ -19,7 +22,11 @@ final class Request
         public readonly string $channel = 'api',
         public readonly ?string $policyVersion = null,
         public readonly array $extra = [],
+        public readonly string $mode = 'SHADOW',
     ) {
+        if (!in_array($mode, self::MODES, true)) {
+            throw new \InvalidArgumentException('REQUEST_MODE_INVALID');
+        }
         if (!in_array($channel, self::CHANNELS, true)) {
             throw new \InvalidArgumentException('REQUEST_CHANNEL_INVALID');
         }
@@ -53,7 +60,7 @@ final class Request
         $body += [
             'channel' => $this->channel,
             'source' => $this->source,
-            'mode' => 'SHADOW',
+            'mode' => $this->mode,
             'idempotency_key' => $this->action->idempotencyKey,
         ];
         if ($this->policyVersion !== null) {

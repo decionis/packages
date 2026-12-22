@@ -51,7 +51,7 @@ final class Client
             'Authorization' => $this->config->authorization(),
             'Idempotency-Key' => $request->idempotencyKey(),
         ], $body, $retry ?? new Retry(3, 100, 1000, 5000));
-        return Decision::fromResponse(self::decode($text), $request->policyVersion);
+        return Decision::fromResponse(self::decode($text), $request->policyVersion, $request->mode);
     }
 
     public function dossier(string $dossierId): Record
