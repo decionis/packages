@@ -95,8 +95,25 @@ $next = match ($verdict) {
 | Anything else, or no answer | none       | The caller's failure policy applies |
 
 `Verdict::normalize()` is exact: a different case, padding or an unknown word is no decision.
-The public evaluate-decision contract evaluates in `SHADOW` and the client refuses any response
-that does not confirm it. A gate in enforcement acts on the returned verdict itself.
+## Shadow Mode and enforcement
+
+A `Request` states the mode the gate runs in. The default, `SHADOW`, observes: nothing is stopped
+and it is never metered as a governed action. A gate that enforces passes `mode: 'ENFORCEMENT'`;
+each such request is a governed action on the workspace's plan, and the gate acts on the verdict.
+
+```php
+$decision = $client->evaluate(new Request($action, 'drupal-decionis', mode: 'ENFORCEMENT'));
+if ($decision->enforced()) {
+    // Act on $decision->verdict: proceed, hold for approval, or refuse.
+} else {
+    // Decionis answered in Shadow Mode (for example, a Free workspace past its 50 enforced
+    // governed actions this month): record the verdict and let the action run.
+}
+```
+
+A `SHADOW` request must be answered in `SHADOW`. An `ENFORCEMENT` request is answered in
+`ENFORCEMENT`, or in `SHADOW` when the workspace may only observe. Any other answer is a
+`ContractException`, and the caller's failure policy applies.
 
 ## Timeouts and retries
 

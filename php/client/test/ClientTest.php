@@ -55,6 +55,25 @@ final class ClientTest extends TestCase
         self::assertSame(self::ORG, $body['org_id']);
     }
 
+    public function testEnforcingEvaluationStatesAndConfirmsItsMode(): void
+    {
+        $fake = new FakeClient([FakeClient::json(200, ['mode' => 'ENFORCEMENT'] + Fixtures::at(self::evidence('Permitted'), 'response'))]);
+        $action = Action::refund(['type' => 'HUMAN', 'id' => 'u'], 'drupal', 'drupal:refund:8:1', '8', 40.0);
+        $decision = self::client($fake)->evaluate(new Request($action, 'drupal-decionis', 'api', null, [], 'ENFORCEMENT'));
+        self::assertTrue($decision->enforced());
+        $body = json_decode((string) $fake->requests[0]->getBody(), true);
+        self::assertIsArray($body);
+        self::assertSame('ENFORCEMENT', $body['mode']);
+    }
+
+    public function testShadowRequestRefusesAnEnforcedAnswer(): void
+    {
+        $fake = new FakeClient([FakeClient::json(200, ['mode' => 'ENFORCEMENT'] + Fixtures::at(self::evidence('Permitted'), 'response'))]);
+        $action = Action::refund(['type' => 'HUMAN', 'id' => 'u'], 'drupal', 'drupal:refund:9:1', '9', 40.0);
+        $this->expectExceptionObject(new ContractException('EVALUATION_MODE_UNCONFIRMED'));
+        self::client($fake)->evaluate(new Request($action, 'drupal-decionis'));
+    }
+
     public function testRetriedEvaluationKeepsItsIdempotencyKey(): void
     {
         $fake = new FakeClient([FakeClient::json(503, []), FakeClient::json(200, Fixtures::at(self::evidence('Permitted'), 'response'))]);

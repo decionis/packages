@@ -27,13 +27,27 @@ final class Decision
         public readonly string $evaluationId,
         public readonly float $confidence,
         public readonly bool $replay,
+        public readonly string $mode = 'SHADOW',
     ) {
     }
 
-    /** @param mixed $response the decoded JSON body */
-    public static function fromResponse(mixed $response, ?string $policyVersion = null): self
+    /** TRUE when Decionis ran this as an enforced governed action; FALSE when it only observed. */
+    public function enforced(): bool
     {
-        if (!is_array($response) || ($response['mode'] ?? null) !== 'SHADOW') {
+        return $this->mode === 'ENFORCEMENT';
+    }
+
+    /**
+     * @param mixed $response the decoded JSON body
+     * @param string $requested the mode the request stated. A SHADOW request must be answered in
+     *   SHADOW. An ENFORCEMENT request may be answered in ENFORCEMENT, or in SHADOW when the
+     *   workspace may only observe; never the other way round.
+     */
+    public static function fromResponse(mixed $response, ?string $policyVersion = null, string $requested = 'SHADOW'): self
+    {
+        $mode = is_array($response) ? ($response['mode'] ?? null) : null;
+        $allowed = $requested === 'ENFORCEMENT' ? ['ENFORCEMENT', 'SHADOW'] : ['SHADOW'];
+        if (!is_string($mode) || !in_array($mode, $allowed, true)) {
             throw new ContractException('EVALUATION_MODE_UNCONFIRMED');
         }
         $outcome = $response['outcome'] ?? null;
@@ -75,6 +89,7 @@ final class Decision
             strtolower($evaluationId),
             (float) $confidence,
             $replay,
+            $mode,
         );
     }
 
